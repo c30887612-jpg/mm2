@@ -1,0 +1,323 @@
+local P,RS=game:GetService("Players"),game:GetService("RunService")
+local lp=P.LocalPlayer
+local pg=lp:WaitForChild("PlayerGui")
+pcall(function() pg.BH:Destroy() end)
+
+local C0,C1,C2,CB,CG,CW=Color3.fromRGB(7,13,24),Color3.fromRGB(12,22,40),Color3.fromRGB(18,32,58),Color3.fromRGB(0,185,255),Color3.fromRGB(145,238,255),Color3.fromRGB(245,250,255)
+local sg=Instance.new("ScreenGui",pg) sg.Name="BH" sg.ResetOnSpawn=false sg.DisplayOrder=999
+local function r(o,n) pcall(function() Instance.new("UICorner",o).CornerRadius=UDim.new(0,n) end) end
+
+local bOpen=Instance.new("TextButton",sg) bOpen.Size=UDim2.new(0,46,0,46) bOpen.Position=UDim2.new(0,12,0.25,0) bOpen.BackgroundColor3=C0 bOpen.Text="B" bOpen.TextColor3=CG bOpen.Font=Enum.Font.GothamBlack bOpen.TextSize=20 bOpen.Visible=false r(bOpen,10)
+
+local m=Instance.new("Frame",sg) m.Size=UDim2.new(0,405,0,295) m.Position=UDim2.new(0.5,-202,0.5,-147) m.BackgroundColor3=C0 m.BorderSizePixel=0 m.Active=true m.Draggable=true r(m,9)
+
+local side=Instance.new("Frame",m) side.Size=UDim2.new(0,120,1,-10) side.Position=UDim2.new(0,5,0,5) side.BackgroundColor3=C1 side.BorderSizePixel=0 r(side,7)
+local title=Instance.new("TextLabel",side) title.Size=UDim2.new(1,0,0,18) title.BackgroundTransparency=1 title.Text="BLACK HUB" title.TextColor3=CG title.Font=Enum.Font.GothamBlack title.TextSize=11
+
+local profTab=Instance.new("Frame",side) profTab.Size=UDim2.new(1,-10,0,68) profTab.Position=UDim2.new(0,5,0,20) profTab.BackgroundColor3=C2 profTab.BorderSizePixel=0 profTab.Active=false r(profTab,6)
+local profImg=Instance.new("ImageLabel",profTab) profImg.Size=UDim2.new(0,38,0,38) profImg.Position=UDim2.new(0.5,-19,0,3) profImg.BackgroundColor3=C0 profImg.BorderSizePixel=0 profImg.Active=false r(profImg,19)
+local profName=Instance.new("TextLabel",profTab) profName.Size=UDim2.new(1,-4,0,24) profName.Position=UDim2.new(0,2,0,42) profName.BackgroundTransparency=1 profName.TextColor3=CW profName.Font=Enum.Font.GothamBold profName.TextSize=9 profName.TextWrapped=true profName.Active=false
+
+local function setProf(plr)
+	local t=plr or lp
+	profName.Text=t.DisplayName.."\n@"..t.Name
+	pcall(function()
+		local img=P:GetUserThumbnailAsync(t.UserId,Enum.ThumbnailType.AvatarBust,Enum.ThumbnailSize.Size100x100)
+		if img then profImg.Image=img end
+	end)
+end
+setProf(lp)
+
+local xB=Instance.new("TextButton",m) xB.Size=UDim2.new(0,22,0,22) xB.Position=UDim2.new(1,-27,0,5) xB.BackgroundColor3=CB xB.Text="X" xB.TextColor3=C0 xB.Font=Enum.Font.GothamBlack xB.TextSize=11 r(xB,5)
+xB.MouseButton1Click:Connect(function() m.Visible=false bOpen.Visible=true end)
+bOpen.MouseButton1Click:Connect(function() m.Visible=true bOpen.Visible=false end)
+
+local tabNames={"เมนูช่วยเล่น","ออโต้ฟาร์ม","แกล้งคน","การตั้งค่า"}
+local tabs,pages={},{}
+local function setTab(n)
+	for i=1,4 do
+		pages[i].Visible=(i==n)
+		tabs[i].BackgroundColor3=(i==n) and CB or C2
+		tabs[i].TextColor3=(i==n) and C0 or CW
+	end
+end
+for i,nm in ipairs(tabNames) do
+	local b=Instance.new("TextButton",side) b.Size=UDim2.new(1,-10,0,25)
+	b.Position=(i==4) and UDim2.new(0,5,1,-30) or UDim2.new(0,5,0,66+i*28)
+	b.BackgroundColor3=(i==1) and CB or C2 b.Text=nm b.TextColor3=(i==1) and C0 or CW b.Font=Enum.Font.GothamBold b.TextSize=10 r(b,6)
+	b.MouseButton1Click:Connect(function() setTab(i) end)
+	tabs[i]=b
+	local p=Instance.new("Frame",m) p.Size=UDim2.new(1,-135,1,-34) p.Position=UDim2.new(0,130,0,30) p.BackgroundTransparency=1 p.Visible=(i==1)
+	pages[i]=p
+end
+
+local function hasTool(plr,kws)
+	if not plr then return end
+	for _,s in ipairs({plr.Character,plr:FindFirstChild("Backpack")}) do
+		if s then for _,v in ipairs(s:GetChildren()) do
+			if v:IsA("Tool") then local nm=string.lower(v.Name)
+				for _,k in ipairs(kws) do if string.find(nm,k,1,true) then return v end end
+			end
+		end end
+	end
+end
+
+local function isAliveInMap(plr,myRoot)
+	if not plr or plr==lp or not plr.Character then return nil end
+	local th=plr.Character:FindFirstChildOfClass("Humanoid")
+	local tr=plr.Character:FindFirstChild("HumanoidRootPart")
+	if not th or not tr or th.Health<=0 then return nil end
+	if (tr.Position-myRoot.Position).Magnitude>250 then return nil end
+	return tr
+end
+
+local st={sp=false,spV=24,esp=false,lk=false,coin=false,coinSp=22,hide=false,kill=false,shoot=false,fling=false,spinKick=false,spinSp=250,hump=false,humpSp=50}
+local selPlr,floorP,coinFloor
+local clingStart,clingDur,flingCooldown=0,0,0
+local anchorCF,spinAngle,kickCd=nil,0,0
+
+local function setNoclip(char,state)
+	if not char then return end
+	for _,v in ipairs(char:GetDescendants()) do
+		if v:IsA("BasePart") then v.CanCollide=not state end
+	end
+end
+
+local function mkTog(par,txt,y,key,w)
+	local b=Instance.new("TextButton",par) b.Size=UDim2.new(1,w or 0,0,36) b.Position=UDim2.new(0,0,0,y) b.BackgroundColor3=C2 b.Text=txt..": OFF" b.TextColor3=CW b.Font=Enum.Font.GothamBold b.TextSize=10 r(b,6)
+	b.MouseButton1Click:Connect(function()
+		st[key]=not st[key]
+		b.BackgroundColor3=st[key] and CB or C2 b.TextColor3=st[key] and C0 or CW
+		b.Text=txt..(st[key] and ": ON" or ": OFF")
+		if key=="esp" and not st.esp then
+			for _,p in ipairs(P:GetPlayers()) do if p.Character and p.Character:FindFirstChild("BH_E") then p.Character.BH_E:Destroy() end end
+		elseif key=="coin" and not st.coin then
+			setNoclip(lp.Character,false)
+			if coinFloor then coinFloor:Destroy() coinFloor=nil end
+		elseif key=="fling" then
+			clingStart=0
+			clingDur=math.random(10,30)/10
+			flingCooldown=0
+			if not st.fling and lp.Character then
+				local rt=lp.Character:FindFirstChild("HumanoidRootPart")
+				if rt then rt.AssemblyAngularVelocity=Vector3.zero end
+			end
+		elseif key=="spinKick" then
+			if st.spinKick and lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+				anchorCF=lp.Character.HumanoidRootPart.CFrame
+				spinAngle=0
+				kickCd=0
+			else
+				anchorCF=nil
+				if lp.Character and lp.Character:FindFirstChild("HumanoidRootPart") then
+					lp.Character.HumanoidRootPart.AssemblyAngularVelocity=Vector3.zero
+				end
+			end
+		elseif key=="hump" and st.hump and not selPlr then
+			for _,pl in ipairs(P:GetPlayers()) do if pl~=lp then selPlr=pl setProf(pl) break end end
+		end
+	end)
+	return b
+end
+
+-- แถบ 1
+local spBox=Instance.new("TextBox",pages[1]) spBox.Size=UDim2.new(0,48,0,36) spBox.Position=UDim2.new(1,-48,0,2) spBox.BackgroundColor3=C1 spBox.Text="24" spBox.TextColor3=CG spBox.Font=Enum.Font.GothamBlack spBox.TextSize=11 r(spBox,6)
+spBox.FocusLost:Connect(function() st.spV=math.clamp(tonumber(spBox.Text) or 16,1,100) spBox.Text=tostring(st.spV) end)
+mkTog(pages[1],"วิ่งเร็ว (1-100)",2,"sp",-54)
+mkTog(pages[1],"ESP ผู้เล่น (แดง/ฟ้า/เขียว)",44,"esp")
+mkTog(pages[1],"ล็อกเป้าฆาตกร / ตอนได้ปืน",86,"lk")
+local tpG=Instance.new("TextButton",pages[1]) tpG.Size=UDim2.new(1,0,0,36) tpG.Position=UDim2.new(0,0,0,128) tpG.BackgroundColor3=CB tpG.Text="วาปไปเก็บปืน" tpG.TextColor3=C0 tpG.Font=Enum.Font.GothamBlack tpG.TextSize=11 r(tpG,6)
+tpG.MouseButton1Click:Connect(function() pcall(function()
+	local rt=lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+	for _,o in ipairs(workspace:GetDescendants()) do
+		if o:IsA("BasePart") and (string.lower(o.Name)=="gundrop" or (o.Parent and string.lower(o.Parent.Name)=="gundrop")) then
+			if rt then rt.CFrame=o.CFrame+Vector3.new(0,1.5,0) end break
+		end
+	end
+end) end)
+
+-- แถบ 2
+local cSpBox=Instance.new("TextBox",pages[2]) cSpBox.Size=UDim2.new(0,48,0,36) cSpBox.Position=UDim2.new(1,-48,0,2) cSpBox.BackgroundColor3=C1 cSpBox.Text="22" cSpBox.TextColor3=CG cSpBox.Font=Enum.Font.GothamBlack cSpBox.TextSize=11 r(cSpBox,6)
+cSpBox.FocusLost:Connect(function() st.coinSp=math.clamp(tonumber(cSpBox.Text) or 22,1,50) cSpBox.Text=tostring(st.coinSp) end)
+local cBtn=mkTog(pages[2],"ลากเดินเก็บเหรียญ (ทะลุกำแพง)",2,"coin",-54) cBtn.Size=UDim2.new(1,-54,0,36)
+mkTog(pages[2],"หลบอยู่ใต้ดิน (ผู้บริสุทธิ์)",44,"hide")
+mkTog(pages[2],"ฆ่าทุกคนในเกม (ฆาตกร)",86,"kill")
+mkTog(pages[2],"วาปไปยิงฆาตกร (นายอำเภอ)",128,"shoot")
+
+-- แถบ 3
+mkTog(pages[3],"เกาะฆาตกร 1-3 วิ แล้วดีดออกนอกแมพ",2,"fling")
+local sSpBox=Instance.new("TextBox",pages[3]) sSpBox.Size=UDim2.new(0,48,0,36) sSpBox.Position=UDim2.new(1,-48,0,44) sSpBox.BackgroundColor3=C1 sSpBox.Text="250" sSpBox.TextColor3=CG sSpBox.Font=Enum.Font.GothamBlack sSpBox.TextSize=11 r(sSpBox,6)
+sSpBox.FocusLost:Connect(function() st.spinSp=math.clamp(tonumber(sSpBox.Text) or 250,1,500) sSpBox.Text=tostring(st.spinSp) end)
+mkTog(pages[3],"หมุนแรง 200-300 ดีดคนเข้าใกล้ (ไม่ขยับ)",44,"spinKick",-54)
+local hSpBox=Instance.new("TextBox",pages[3]) hSpBox.Size=UDim2.new(0,44,0,36) hSpBox.Position=UDim2.new(1,-78,0,86) hSpBox.BackgroundColor3=C1 hSpBox.Text="50" hSpBox.TextColor3=CG hSpBox.Font=Enum.Font.GothamBlack hSpBox.TextSize=11 r(hSpBox,6)
+hSpBox.FocusLost:Connect(function() st.humpSp=math.clamp(tonumber(hSpBox.Text) or 50,1,100) hSpBox.Text=tostring(st.humpSp) end)
+local humpB=mkTog(pages[3],"เด้าคน (1-100)",86,"hump",-84)
+local arB=Instance.new("TextButton",pages[3]) arB.Size=UDim2.new(0,28,0,36) arB.Position=UDim2.new(1,-28,0,86) arB.BackgroundColor3=CB arB.Text=">" arB.TextColor3=C0 arB.Font=Enum.Font.GothamBlack arB.TextSize=14 r(arB,6)
+local pick=Instance.new("ScrollingFrame",pages[3]) pick.Size=UDim2.new(1,0,0,115) pick.Position=UDim2.new(0,0,0,128) pick.BackgroundColor3=C1 pick.BorderSizePixel=0 pick.ScrollBarThickness=3 pick.CanvasSize=UDim2.new(0,0,0,220) pick.Visible=false r(pick,6)
+Instance.new("UIListLayout",pick).Padding=UDim.new(0,4)
+arB.MouseButton1Click:Connect(function()
+	pick.Visible=not pick.Visible
+	if not pick.Visible then return end
+	for _,ch in ipairs(pick:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
+	for _,pl in ipairs(P:GetPlayers()) do if pl~=lp then
+		local pb=Instance.new("TextButton",pick) pb.Size=UDim2.new(1,-6,0,26) pb.BackgroundColor3=C2 pb.Text=pl.DisplayName.." (@"..pl.Name..")" pb.TextColor3=CW pb.Font=Enum.Font.GothamBold pb.TextSize=10 r(pb,5)
+		pb.MouseButton1Click:Connect(function() selPlr=pl setProf(pl) pick.Visible=false humpB.Text="เด้า ("..pl.Name.."): "..(st.hump and "ON" or "OFF") end)
+	end end
+end)
+
+-- แถบ 4
+local dc="https://discord.gg/ACFW3tAzC"
+local dcCard=Instance.new("Frame",pages[4]) dcCard.Size=UDim2.new(1,0,0,130) dcCard.Position=UDim2.new(0,0,0,6) dcCard.BackgroundColor3=C2 dcCard.BorderSizePixel=0 r(dcCard,8)
+local dcT=Instance.new("TextLabel",dcCard) dcT.Size=UDim2.new(1,-16,0,28) dcT.Position=UDim2.new(0,8,0,6) dcT.BackgroundTransparency=1 dcT.Text="ดิสคอร์ด ของเรา" dcT.TextColor3=CG dcT.TextXAlignment=Enum.TextXAlignment.Left dcT.Font=Enum.Font.GothamBlack dcT.TextSize=13
+local dcB=Instance.new("TextBox",dcCard) dcB.Size=UDim2.new(1,-16,0,34) dcB.Position=UDim2.new(0,8,0,38) dcB.BackgroundColor3=C1 dcB.Text=dc dcB.TextColor3=CW dcB.Font=Enum.Font.GothamBold dcB.TextSize=11 dcB.ClearTextOnFocus=false dcB.TextEditable=false r(dcB,6)
+local cpB=Instance.new("TextButton",dcCard) cpB.Size=UDim2.new(1,-16,0,36) cpB.Position=UDim2.new(0,8,0,80) cpB.BackgroundColor3=CB cpB.Text="กดคัดลอกลิงก์ดิสคอร์ด" cpB.TextColor3=C0 cpB.Font=Enum.Font.GothamBlack cpB.TextSize=11 r(cpB,6)
+cpB.MouseButton1Click:Connect(function()
+	local ok=false
+	pcall(function() if setclipboard then setclipboard(dc) ok=true elseif toclipboard then toclipboard(dc) ok=true end end)
+	cpB.Text=ok and "คัดลอกลิงก์แล้ว!" or "เลือกข้อความด้านบนเพื่อคัดลอก"
+	task.delay(1.8,function() if cpB then cpB.Text="กดคัดลอกลิงก์ดิสคอร์ด" end end)
+end)
+
+local tE,tF,idx,phase,lastS=0,0,1,0,0
+RS.Stepped:Connect(function()
+	if st.coin and lp.Character then setNoclip(lp.Character,true) end
+end)
+
+RS.Heartbeat:Connect(function(dt) pcall(function()
+	local c=lp.Character
+	local hm,rt=c and c:FindFirstChildOfClass("Humanoid"),c and c:FindFirstChild("HumanoidRootPart")
+	if not rt or not hm or hm.Health<=0 then return end
+	if st.sp then hm.WalkSpeed=st.spV end
+
+	local now,murd=os.clock()
+	for _,p in ipairs(P:GetPlayers()) do if p~=lp and p.Character then
+		local isM,isS=hasTool(p,{"knife","murder"}),hasTool(p,{"gun","revolver","sheriff"})
+		if isM then murd=p.Character:FindFirstChild("HumanoidRootPart") end
+		if st.esp and now-tE>0.5 then
+			local h=p.Character:FindFirstChild("BH_E") or Instance.new("Highlight",p.Character)
+			h.Name="BH_E" h.FillTransparency=0.45
+			h.FillColor=isM and Color3.fromRGB(255,45,45) or (isS and Color3.fromRGB(35,155,255) or Color3.fromRGB(45,225,105))
+		end
+	end end
+	if st.esp and now-tE>0.5 then tE=now end
+
+	if st.lk and murd then
+		local cam=workspace.CurrentCamera
+		if cam then cam.CFrame=CFrame.lookAt(cam.CFrame.Position,murd.Position) end
+		rt.CFrame=CFrame.lookAt(rt.Position,Vector3.new(murd.Position.X,rt.Position.Y,murd.Position.Z))
+	end
+
+	if st.spinKick then
+		if not anchorCF then anchorCF=rt.CFrame end
+		local effectiveSpin=math.clamp(st.spinSp,200,300)
+		spinAngle=spinAngle+dt*(effectiveSpin*0.14)
+		rt.CFrame=CFrame.new(anchorCF.Position)*CFrame.Angles(0,spinAngle,0)
+		rt.AssemblyLinearVelocity=Vector3.zero
+		rt.AssemblyAngularVelocity=Vector3.new(0,effectiveSpin,0)
+		if now>=kickCd then
+			for _,p in ipairs(P:GetPlayers()) do
+				local tr=isAliveInMap(p,rt)
+				if tr then
+					local diff=tr.Position-anchorCF.Position
+					local dist=diff.Magnitude
+					if dist<=9.5 and dist>0.01 then
+						local pushDir=(Vector3.new(diff.X,0,diff.Z).Unit+Vector3.new(0,1.45,0)).Unit
+						pcall(function()
+							tr.AssemblyLinearVelocity=pushDir*680
+							tr.AssemblyAngularVelocity=Vector3.new(140,140,140)
+						end)
+						kickCd=now+0.2
+					end
+				end
+			end
+		end
+		return
+	end
+
+	if st.fling and murd then
+		if now<flingCooldown then return end
+		if clingStart==0 then
+			clingStart=now
+			clingDur=math.random(10,30)/10
+		end
+		local elapsed=now-clingStart
+		if elapsed<clingDur then
+			local backPos=murd.Position-murd.CFrame.LookVector*1.6+Vector3.new(0,0.4,0)
+			rt.CFrame=CFrame.lookAt(backPos,murd.Position)
+			rt.AssemblyLinearVelocity=Vector3.zero
+			rt.AssemblyAngularVelocity=Vector3.new(0,180,0)
+		else
+			local outDir=(Vector3.new(murd.Position.X,0,murd.Position.Z).Magnitude>1 and Vector3.new(murd.Position.X,0,murd.Position.Z).Unit or murd.CFrame.RightVector)
+			local flingVec=(outDir+Vector3.new(0,1.4,0)).Unit
+			local safeBack=murd.Position-outDir*12+Vector3.new(0,3,0)
+			rt.CFrame=CFrame.lookAt(murd.Position-outDir*1.2,murd.Position+outDir*20)
+			rt.AssemblyLinearVelocity=flingVec*450
+			rt.AssemblyAngularVelocity=Vector3.new(120,250,120)
+			pcall(function()
+				murd.AssemblyLinearVelocity=flingVec*550
+				murd.AssemblyAngularVelocity=Vector3.new(90,90,90)
+			end)
+			clingStart=0
+			flingCooldown=now+0.8
+			task.delay(0.12,function()
+				pcall(function()
+					if rt and rt.Parent then
+						rt.AssemblyLinearVelocity=Vector3.zero
+						rt.AssemblyAngularVelocity=Vector3.zero
+						rt.CFrame=CFrame.new(safeBack)
+					end
+				end)
+			end)
+		end
+		return
+	end
+
+	if st.hump and selPlr and selPlr.Character then
+		local tr=selPlr.Character:FindFirstChild("HumanoidRootPart")
+		if tr then
+			phase=phase+dt*(st.humpSp*0.35)
+			rt.CFrame=CFrame.new(tr.Position-tr.CFrame.LookVector*(1.9+math.sin(phase)*1.0),tr.Position)
+			return
+		end
+	end
+
+	if st.coin then
+		local best,bestD=nil,math.huge
+		for _,o in ipairs(workspace:GetDescendants()) do
+			if o:IsA("BasePart") and string.find(string.lower(o.Name),"coin",1,true) and o.Transparency<0.95 then
+				local d=(o.Position-rt.Position).Magnitude if d<bestD then best,bestD=o,d end
+			end
+		end
+		if best then
+			if not coinFloor or not coinFloor.Parent then
+				coinFloor=Instance.new("Part",workspace) coinFloor.Size=Vector3.new(14,1,14) coinFloor.Anchored=true coinFloor.Transparency=1
+			end
+			coinFloor.Position=rt.Position-Vector3.new(0,3.2,0)
+			local dir=best.Position-rt.Position
+			if dir.Magnitude>1.5 then
+				rt.CFrame=rt.CFrame+dir.Unit*math.min(dir.Magnitude,st.coinSp*dt)
+			end
+		end
+		return
+	end
+
+	if now-tF<0.35 then return end tF=now
+	local kn,gn=hasTool(lp,{"knife","murder"}),hasTool(lp,{"gun","revolver","sheriff"})
+	if st.kill and kn then
+		if kn.Parent~=c then hm:EquipTool(kn) end
+		local list={}
+		for _,p in ipairs(P:GetPlayers()) do local tr=isAliveInMap(p,rt) if tr then table.insert(list,tr) end end
+		if #list>0 then idx=(idx%#list)+1 rt.CFrame=CFrame.lookAt(list[idx].Position-list[idx].CFrame.LookVector*2,list[idx].Position) if kn.Activate then kn:Activate() end end
+	elseif st.shoot and gn and murd and now-lastS>0.55 then
+		lastS=now
+		if gn.Parent~=c then hm:EquipTool(gn) end
+		local aim=murd.Position+Vector3.new(0,0.4,0)
+		rt.CFrame=CFrame.lookAt(murd.Position-murd.CFrame.LookVector*11+Vector3.new(0,1.2,0),aim)
+		local cam=workspace.CurrentCamera if cam then cam.CFrame=CFrame.lookAt(cam.CFrame.Position,aim) end
+		if gn.Activate then gn:Activate() end
+	elseif st.hide and not kn and not gn then
+		local pos=Vector3.new(rt.Position.X,rt.Position.Y-14,rt.Position.Z)
+		if not floorP or not floorP.Parent then floorP=Instance.new("Part",workspace) floorP.Size=Vector3.new(16,1,16) floorP.Anchored=true floorP.Transparency=0.7 end
+		floorP.Position=pos-Vector3.new(0,3.5,0) rt.CFrame=CFrame.new(pos)
+	end
+end) end)
